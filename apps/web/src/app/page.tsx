@@ -1,26 +1,33 @@
 import { Detector } from "@/components/Detector";
 
+function LockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="11" width="16" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:py-12">
-      <header className="flex flex-col gap-3">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-sky-400/20 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-          Prototype · Étape 1
-        </div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Détecteur de <span className="bg-gradient-to-r from-sky-300 to-violet-300 bg-clip-text text-transparent">concentration</span>
-        </h1>
-        <p className="max-w-2xl text-slate-400">
-          Votre webcam est analysée directement dans le navigateur (MediaPipe). Aucune image ne quitte
-          votre appareil : seul un résumé chiffré de la session est envoyé à l&apos;API.
-        </p>
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1320px] flex-col px-6 sm:px-10 lg:px-14">
+      <header className="rise flex items-center justify-between py-6 sm:py-8" style={{ "--i": 0 } as React.CSSProperties}>
+        <span className="font-serif text-2xl tracking-tight">Concentration</span>
+        <span className="flex items-center gap-2 text-[13px] text-muted">
+          <LockIcon />
+          Analyse sur l’appareil
+        </span>
       </header>
-      <Detector />
-      <footer className="pb-4 text-center text-xs text-slate-500">
-        Yeux (EAR), clignements, bâillements (MAR), orientation de la tête, regard et présence →
-        score de 0 à 100.
+
+      <main id="contenu" className="flex-1">
+        <Detector />
+      </main>
+
+      <footer className="mt-24 flex flex-col gap-2 border-t border-line py-8 text-[13px] text-muted sm:flex-row sm:justify-between">
+        <p>Yeux, clignements, bâillements, tête, regard et présence composent un score de 0 à 100.</p>
+        <p>Prototype · étape 1</p>
       </footer>
-    </main>
+    </div>
   );
 }

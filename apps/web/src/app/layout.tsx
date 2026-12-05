@@ -1,23 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Geist, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const serif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-serif-display",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Détecteur de concentration",
+  title: "Concentration — mesure en direct",
   description:
-    "Mesurez votre concentration en temps réel grâce à la webcam. L'analyse se fait entièrement sur votre appareil.",
+    "Mesurez votre concentration en direct avec la caméra. L’analyse se fait sur votre appareil : aucune image n’est envoyée.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070a12",
+  themeColor: "#0f0f0e",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={inter.variable}>
-      <body className="font-sans text-slate-100 antialiased">{children}</body>
+    <html lang="fr" className={`${geist.variable} ${serif.variable}`}>
+      <body className="font-sans">{children}</body>
     </html>
   );
 }

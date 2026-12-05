@@ -1,14 +1,14 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConcentrationTracker, type ConcentrationState, type SessionSummary } from "@detecteur/score";
 import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
 import { loadFaceLandmarker } from "@/lib/faceLandmarker";
 import { sendSession } from "@/lib/api";
-import { formatDuration } from "@/lib/labels";
-import { ScoreGauge } from "./ScoreGauge";
-import { SignalCard, type SignalStatus } from "./SignalCard";
+import { formatClock } from "@/lib/labels";
+import { ScoreMeter } from "./ScoreMeter";
+import { SignalRow, type SignalStatus } from "./SignalRow";
 import { AlertBanner } from "./AlertBanner";
 import { SessionSummaryCard, type ApiStatus } from "./SessionSummaryCard";
 
@@ -61,18 +61,18 @@ export function Detector() {
     if (!landmarks || !overlayRef.current) return;
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = alert ? "rgba(251,113,133,0.75)" : "rgba(56,189,248,0.7)";
+    ctx.fillStyle = alert ? "rgba(220,122,98,0.8)" : "rgba(200,174,127,0.75)";
     for (let i = 0; i < landmarks.length; i += 2) {
       const p = landmarks[i]!;
-      ctx.fillRect(p.x * w - 1, p.y * h - 1, 2, 2);
+      ctx.fillRect(p.x * w - 0.75, p.y * h - 0.75, 1.5, 1.5);
     }
     // Iris
-    ctx.fillStyle = "rgba(167,139,250,0.95)";
+    ctx.fillStyle = "rgba(236,231,220,0.95)";
     for (const i of [468, 473]) {
       const p = landmarks[i];
       if (!p) continue;
       ctx.beginPath();
-      ctx.arc(p.x * w, p.y * h, 4, 0, Math.PI * 2);
+      ctx.arc(p.x * w, p.y * h, 3, 0, Math.PI * 2);
       ctx.fill();
     }
   }, []);
@@ -131,7 +131,7 @@ export function Detector() {
     setPhase("loading");
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Votre navigateur ne permet pas l'accès à la caméra (HTTPS requis).");
+        throw new Error("Ce navigateur ne donne pas accès à la caméra (connexion HTTPS requise).");
       }
       const [stream, landmarker] = await Promise.all([
         navigator.mediaDevices.getUserMedia({
@@ -156,10 +156,10 @@ export function Detector() {
       const err = e as Error & { name?: string };
       setError(
         err.name === "NotAllowedError"
-          ? "Accès à la caméra refusé. Autorisez la caméra dans votre navigateur puis réessayez."
+          ? "L’accès à la caméra est refusé. Autorisez-la dans votre navigateur, puis réessayez."
           : err.name === "NotFoundError"
-            ? "Aucune caméra trouvée sur cet appareil."
-            : `Impossible de démarrer : ${err.message}`,
+            ? "Aucune caméra n’a été trouvée sur cet appareil."
+            : `Démarrage impossible : ${err.message}`,
       );
       setPhase("error");
     }
@@ -193,173 +193,192 @@ export function Detector() {
   const yaw = sig?.headPose?.yaw ?? 0;
   const pitch = sig?.headPose?.pitch ?? 0;
   const gazeOff = sig?.gaze ? Math.max(Math.abs(sig.gaze.x), Math.abs(sig.gaze.y)) : 0;
+  const fr = (n: number, d = 2) => n.toFixed(d).replace(".", ",");
+  const alertReason = running ? (state?.alert.reason ?? null) : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        {/* Vidéo */}
-        <section className="glass relative overflow-hidden rounded-3xl">
-          <div className="relative aspect-video w-full bg-ink-900">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
-            />
-            <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+    <MotionConfig reducedMotion="user">
+      <div className="flex flex-col">
+        <div className="grid gap-x-16 gap-y-10 [grid-template-areas:'intro'_'video'_'score'] lg:grid-cols-12 lg:[grid-template-areas:'intro_video'_'score_video']">
+          {/* Introduction */}
+          <div className="rise max-w-xl [grid-area:intro] lg:col-span-5 lg:pt-6" style={{ "--i": 1 } as React.CSSProperties}>
+            <h1 className="font-serif text-[clamp(2.75rem,5.4vw,4.75rem)] leading-[0.98] tracking-[-0.03em] text-balance">
+              Votre concentration, mesurée en direct.
+            </h1>
+            <p className="mt-6 max-w-[44ch] text-[17px] leading-relaxed text-muted text-pretty">
+              La caméra reste sur votre appareil : aucune image n’est envoyée. À la fin de la session,
+              seul un bilan chiffré est enregistré.
+            </p>
+          </div>
 
-            <AnimatePresence>
-              {!running && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center"
-                >
-                  <motion.div
-                    className="flex h-20 w-20 items-center justify-center rounded-full border border-sky-400/30 bg-sky-400/10"
-                    animate={phase === "loading" ? { rotate: 360 } : { scale: [1, 1.06, 1] }}
-                    transition={phase === "loading" ? { repeat: Infinity, duration: 1.2, ease: "linear" } : { repeat: Infinity, duration: 2.4 }}
-                  >
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" strokeWidth="1.6" aria-hidden>
-                      {phase === "loading" ? (
-                        <path d="M12 3a9 9 0 1 0 9 9" strokeLinecap="round" />
-                      ) : (
-                        <>
-                          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </>
+          {/* Vidéo */}
+          <section
+            aria-label="Caméra"
+            className="rise flex [grid-area:video] lg:col-span-7"
+            style={{ "--i": 2 } as React.CSSProperties}
+          >
+            <div
+              className="flex w-full flex-col overflow-hidden rounded-[14px] border bg-surface transition-colors duration-200"
+              style={{ borderColor: alertReason ? "var(--color-alert)" : "var(--color-line)" }}
+            >
+              <div className="relative aspect-[4/3] w-full lg:aspect-auto lg:min-h-[26rem] lg:flex-1">
+                <video ref={videoRef} playsInline muted aria-hidden className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+                <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+
+                <AnimatePresence>
+                  {!running && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                      transition={{ duration: 0.2 }}
+                      className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center"
+                    >
+                      <p className="font-serif text-2xl italic text-fg">
+                        {phase === "loading" ? "Préparation de la caméra…" : "La caméra est éteinte."}
+                      </p>
+                      <p className="max-w-xs text-[14px] text-muted">
+                        {phase === "loading"
+                          ? "Chargement du modèle de détection. Cela ne prend que quelques secondes."
+                          : "Commencez une session pour afficher votre score en direct."}
+                      </p>
+                      {error && (
+                        <p role="alert" className="mt-2 max-w-md border-l-2 border-alert pl-4 text-left text-[14px] text-fg">
+                          {error}
+                        </p>
                       )}
-                    </svg>
-                  </motion.div>
-                  <div className="max-w-sm text-sm text-slate-400">
-                    {phase === "loading"
-                      ? "Chargement du modèle et de la caméra…"
-                      : "Démarrez une session pour analyser votre concentration en direct."}
-                  </div>
-                  {error && <div className="max-w-md rounded-xl bg-rose-500/10 px-4 py-2 text-sm text-rose-300">{error}</div>}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
-            {running && (
-              <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs backdrop-blur">
-                <motion.span
-                  className="h-2 w-2 rounded-full bg-rose-500"
-                  animate={{ opacity: [1, 0.3, 1] }}
-                  transition={{ repeat: Infinity, duration: 1.4 }}
-                />
-                EN DIRECT · {formatDuration(elapsed)} · {fps} img/s
+                {running && (
+                  <p className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-bg/70 px-3 py-1.5 text-[12px] tabular-nums text-fg backdrop-blur-sm">
+                    <span className="h-1.5 w-1.5 rounded-full bg-alert" aria-hidden />
+                    En direct · {formatClock(elapsed)} · {fps}{"\u00a0"}i/s
+                  </p>
+                )}
               </div>
-            )}
-            <div className="absolute inset-x-3 top-14 sm:inset-x-auto sm:right-3 sm:top-3 sm:w-80">
-              <AlertBanner reason={running ? (state?.alert.reason ?? null) : null} />
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3">
-              {!running ? (
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={start}
-                  disabled={phase === "loading"}
-                  className="rounded-full bg-gradient-to-r from-sky-400 to-violet-400 px-6 py-2.5 text-sm font-semibold text-ink-950 shadow-lg shadow-sky-500/20 disabled:opacity-60"
-                >
-                  {phase === "loading" ? "Démarrage…" : "Démarrer la caméra"}
-                </motion.button>
-              ) : (
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={stop}
-                  className="rounded-full bg-rose-500/90 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/20"
-                >
-                  Arrêter la session
-                </motion.button>
-              )}
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-4">
+                {!running ? (
+                  <motion.button
+                    data-testid="start"
+                    whileTap={{ scale: 0.97 }}
+                    transition={{ duration: 0.12 }}
+                    onClick={start}
+                    disabled={phase === "loading"}
+                    className="h-12 rounded-full bg-fg px-8 text-[15px] font-medium text-bg transition-opacity duration-150 hover:opacity-90 disabled:opacity-50 [@media(hover:none)]:hover:opacity-100"
+                  >
+                    {phase === "loading" ? "Préparation…" : "Commencer la session"}
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    data-testid="stop"
+                    whileTap={{ scale: 0.97 }}
+                    transition={{ duration: 0.12 }}
+                    onClick={stop}
+                    className="h-12 rounded-full border border-fg/30 px-8 text-[15px] font-medium text-fg transition-colors duration-150 hover:border-fg/60"
+                  >
+                    Terminer la session
+                  </motion.button>
+                )}
+
+                <div className="flex items-center gap-3 text-[14px] text-muted">
+                  <span id="maillage-label">Maillage du visage</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={overlay}
+                    aria-labelledby="maillage-label"
+                    onClick={() => setOverlay((v) => !v)}
+                    className="relative h-6 w-10 rounded-full border border-line transition-colors duration-150"
+                    style={{ backgroundColor: overlay ? "var(--color-accent)" : "transparent" }}
+                  >
+                    <span
+                      className="absolute left-0.5 top-0.5 h-[18px] w-[18px] rounded-full transition-transform duration-150 ease-out"
+                      style={{
+                        transform: overlay ? "translateX(16px)" : "none",
+                        backgroundColor: overlay ? "var(--color-bg)" : "var(--color-muted)",
+                      }}
+                    />
+                  </button>
+                </div>
+              </div>
             </div>
-            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-400">
-              <span>Points du visage</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={overlay}
-                onClick={() => setOverlay((v) => !v)}
-                className={`relative h-6 w-11 rounded-full transition ${overlay ? "bg-sky-500/80" : "bg-white/10"}`}
-              >
-                <motion.span
-                  layout
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                  className="absolute top-1 h-4 w-4 rounded-full bg-white"
-                  style={{ left: overlay ? 24 : 4 }}
-                />
-              </button>
-            </label>
+          </section>
+
+          {/* Score */}
+          <section
+            aria-label="Score"
+            className="rise [grid-area:score] lg:col-span-5 lg:self-end"
+            style={{ "--i": 3 } as React.CSSProperties}
+          >
+            <ScoreMeter score={state?.score ?? 0} level={state?.level ?? null} active={running && !!state} />
+            <div className="mt-8">
+              <AlertBanner reason={alertReason} />
+            </div>
+          </section>
+        </div>
+
+        {/* Signaux */}
+        <section aria-labelledby="signaux" className="mt-24 lg:mt-32">
+          <div className="grid gap-x-16 gap-y-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <h2 id="signaux" className="font-serif text-4xl leading-none tracking-tight">
+                Ce que la caméra observe
+              </h2>
+              <p className="mt-4 max-w-[40ch] text-[15px] text-muted text-pretty">
+                Six signaux, mis à jour plusieurs fois par seconde. Une alerte apparaît si une distraction dure plus de trois secondes.
+              </p>
+            </div>
+            <dl className="grid gap-x-12 border-t border-line sm:grid-cols-2 lg:col-span-7">
+              <SignalRow
+                label="Présence"
+                value={!sig ? "–" : sig.faceDetected ? "Oui" : "Non"}
+                detail={sig && !sig.faceDetected ? `Absent depuis ${fr(sig.faceAbsentFor, 1)}\u00a0s` : "Visage devant l’écran"}
+                status={status({ bad: sig ? !sig.faceDetected : false })}
+              />
+              <SignalRow
+                label="Yeux"
+                value={sig?.ear != null ? fr(sig.ear) : "–"}
+                detail={sig?.eyesClosed ? `Fermés depuis ${fr(sig.eyesClosedFor, 1)}\u00a0s` : "Ouverture (EAR)"}
+                status={status({ bad: sig?.eyesClosed, warn: sig?.ear != null && sig.ear < 0.23 })}
+                progress={sig?.ear != null ? sig.ear / 0.4 : undefined}
+              />
+              <SignalRow
+                label="Clignements"
+                value={sig ? `${Math.round(sig.blinkRate)}` : "–"}
+                detail={sig ? `par minute · ${sig.blinkCount} au total` : "Rythme par minute"}
+                status={status({ warn: sig ? sig.blinkRate > 25 : false })}
+              />
+              <SignalRow
+                label="Bouche"
+                value={sig?.mar != null ? fr(sig.mar) : "–"}
+                detail={sig ? (sig.yawning ? "Bâillement en cours" : `${sig.yawnCount} bâillement${sig.yawnCount > 1 ? "s" : ""}`) : "Ouverture (MAR)"}
+                status={status({ bad: sig?.yawning, warn: sig ? sig.yawnCount > 0 : false })}
+                progress={sig?.mar != null ? sig.mar / 0.8 : undefined}
+              />
+              <SignalRow
+                label="Tête"
+                value={sig?.headPose ? `${Math.round(yaw)}°` : "–"}
+                detail={sig?.headPose ? `Gauche-droite · haut-bas ${Math.round(pitch)}°` : "Gauche-droite · haut-bas"}
+                status={status({ bad: sig?.lookingAway, warn: Math.abs(yaw) > 15 || Math.abs(pitch) > 15 })}
+              />
+              <SignalRow
+                label="Regard"
+                value={sig?.gaze ? (gazeOff > 0.35 ? "Décalé" : "Centré") : "–"}
+                detail={sig?.gaze ? `Iris · x\u00a0${fr(sig.gaze.x)} · y\u00a0${fr(sig.gaze.y)}` : "Position de l’iris"}
+                status={status({ bad: sig?.gazeAway, warn: gazeOff > 0.35 })}
+                progress={sig?.gaze ? 1 - gazeOff : undefined}
+              />
+            </dl>
           </div>
         </section>
 
-        {/* Score */}
-        <section className="glass flex flex-col items-center justify-center gap-4 rounded-3xl p-6">
-          <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-slate-400">Score de concentration</h2>
-          <ScoreGauge score={state?.score ?? 0} level={state?.level ?? null} active={running && !!state} />
-          <p className="text-center text-xs text-slate-500">
-            Score lissé sur ~1,5 s. Une alerte apparaît si la distraction dure plus de 3 s.
-          </p>
-        </section>
+        <AnimatePresence>
+          {summary && <SessionSummaryCard summary={summary} api={api} onClose={() => setSummary(null)} />}
+        </AnimatePresence>
       </div>
-
-      {/* Indicateurs */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <SignalCard
-          label="Visage"
-          value={!running || !sig ? "—" : sig.faceDetected ? "Détecté" : "Absent"}
-          detail={sig && !sig.faceDetected ? `depuis ${sig.faceAbsentFor.toFixed(1)} s` : "présence devant l'écran"}
-          status={status({ bad: sig ? !sig.faceDetected : false })}
-        />
-        <SignalCard
-          label="Yeux (EAR)"
-          value={sig?.ear != null ? sig.ear.toFixed(2) : "—"}
-          detail={sig?.eyesClosed ? `fermés ${sig.eyesClosedFor.toFixed(1)} s` : "ouverture des yeux"}
-          status={status({ bad: sig?.eyesClosed, warn: sig?.ear != null && sig.ear < 0.23 })}
-          progress={sig?.ear != null ? sig.ear / 0.4 : undefined}
-        />
-        <SignalCard
-          label="Clignements"
-          value={sig ? `${Math.round(sig.blinkRate)} /min` : "—"}
-          detail={sig ? `${sig.blinkCount} au total` : "rythme de clignement"}
-          status={status({ warn: sig ? sig.blinkRate > 25 : false })}
-        />
-        <SignalCard
-          label="Bouche (MAR)"
-          value={sig?.mar != null ? sig.mar.toFixed(2) : "—"}
-          detail={sig ? (sig.yawning ? "bâillement en cours" : `${sig.yawnCount} bâillement(s)`) : "détection des bâillements"}
-          status={status({ bad: sig?.yawning, warn: sig ? sig.yawnCount > 0 : false })}
-          progress={sig?.mar != null ? sig.mar / 0.8 : undefined}
-        />
-        <SignalCard
-          label="Tête"
-          value={sig?.headPose ? `${Math.round(yaw)}° / ${Math.round(pitch)}°` : "—"}
-          detail="gauche-droite / haut-bas"
-          status={status({ bad: sig?.lookingAway, warn: Math.abs(yaw) > 15 || Math.abs(pitch) > 15 })}
-        />
-        <SignalCard
-          label="Regard"
-          value={sig?.gaze ? (gazeOff > 0.35 ? "Décalé" : "Centré") : "—"}
-          detail={sig?.gaze ? `x ${sig.gaze.x.toFixed(2)} · y ${sig.gaze.y.toFixed(2)}` : "position de l'iris"}
-          status={status({ bad: sig?.gazeAway, warn: gazeOff > 0.35 })}
-          progress={sig?.gaze ? 1 - gazeOff : undefined}
-        />
-      </section>
-
-      <AnimatePresence>
-        {summary && <SessionSummaryCard summary={summary} api={api} onClose={() => setSummary(null)} />}
-      </AnimatePresence>
-
-      <p className="text-center text-xs text-slate-500">
-        🔒 La vidéo n&apos;est jamais envoyée : la détection tourne entièrement dans votre navigateur.
-      </p>
-    </div>
+    </MotionConfig>
   );
 }

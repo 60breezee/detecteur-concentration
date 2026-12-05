@@ -4,33 +4,27 @@ import { AnimatePresence, motion } from "motion/react";
 import type { AlertReason } from "@detecteur/score";
 import { ALERT_LABEL } from "@/lib/labels";
 
+const ease = [0.23, 1, 0.32, 1] as const;
+
+/** Alerte en ligne : une barre fine et deux lignes de texte, sans boîte ni icône. */
 export function AlertBanner({ reason }: { reason: AlertReason | null }) {
   return (
-    <AnimatePresence>
-      {reason && (
-        <motion.div
-          key={reason}
-          role="alert"
-          initial={{ opacity: 0, y: -12, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -12, scale: 0.98 }}
-          transition={{ type: "spring", stiffness: 300, damping: 24 }}
-          className="flex items-center gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/15 px-4 py-3 text-rose-100 shadow-lg shadow-rose-900/20 backdrop-blur"
-        >
-          <motion.span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500/30 text-lg"
-            animate={{ scale: [1, 1.15, 1] }}
-            transition={{ repeat: Infinity, duration: 1.2 }}
-            aria-hidden
+    <div className="min-h-[3.25rem]" role="status" aria-live="assertive">
+      <AnimatePresence mode="wait">
+        {reason && (
+          <motion.div
+            key={reason}
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease } }}
+            exit={{ opacity: 0, transition: { duration: 0.14 } }}
+            style={{ transformOrigin: "left center" }}
+            className="border-l-2 border-alert pl-4"
           >
-            !
-          </motion.span>
-          <div>
-            <div className="text-sm font-semibold">{ALERT_LABEL[reason].title}</div>
-            <div className="text-xs text-rose-200/80">{ALERT_LABEL[reason].hint}</div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            <p className="text-[15px] font-medium">{ALERT_LABEL[reason].title}</p>
+            <p className="text-[13px] text-muted">{ALERT_LABEL[reason].hint}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
