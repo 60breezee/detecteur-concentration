@@ -1,0 +1,10 @@
+[project]
+name = "detecteur-concentration-api"
+version = "0.1.0"
+description = "API Python (FastAPI) du détecteur de concentration"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.115", "pydantic>=2.7"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
