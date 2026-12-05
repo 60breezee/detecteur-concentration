@@ -51,7 +51,7 @@ export interface ScoreConfig {
 
 export const DEFAULT_CONFIG: ScoreConfig = {
   earClosed: 0.2,
-  earDrowsy: 0.24,
+  earDrowsy: 0.23,
   blinkMaxMs: 400,
   eyesClosedMs: 1000,
   marYawn: 0.6,

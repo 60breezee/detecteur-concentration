@@ -184,7 +184,8 @@ export function Detector() {
   }, [stopStream]);
 
   const running = phase === "running";
-  const sig = state?.signals;
+  // Les indicateurs ne s'affichent que pendant une session.
+  const sig = running ? state?.signals : undefined;
 
   const status = (cond: { bad?: boolean; warn?: boolean }): SignalStatus =>
     !running || !sig ? "idle" : cond.bad ? "bad" : cond.warn ? "warn" : "ok";
@@ -321,7 +322,7 @@ export function Detector() {
           label="Yeux (EAR)"
           value={sig?.ear != null ? sig.ear.toFixed(2) : "—"}
           detail={sig?.eyesClosed ? `fermés ${sig.eyesClosedFor.toFixed(1)} s` : "ouverture des yeux"}
-          status={status({ bad: sig?.eyesClosed, warn: sig?.ear != null && sig.ear < 0.24 })}
+          status={status({ bad: sig?.eyesClosed, warn: sig?.ear != null && sig.ear < 0.23 })}
           progress={sig?.ear != null ? sig.ear / 0.4 : undefined}
         />
         <SignalCard
