@@ -51,13 +51,13 @@ export function ScoreGauge({ score, level, active }: { score: number; level: Con
         <motion.span className="text-6xl font-semibold tabular-nums tracking-tight">{display}</motion.span>
         <span className="text-xs uppercase tracking-[0.2em] text-slate-500">/ 100</span>
         <motion.span
-          key={level ?? "idle"}
+          key={active ? (level ?? "idle") : "idle"}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           className="mt-2 rounded-full px-3 py-1 text-xs font-medium"
           style={{
-            color: level ? LEVEL_COLOR[level] : "#94a3b8",
-            backgroundColor: `${level ? LEVEL_COLOR[level] : "#94a3b8"}1a`,
+            color: active && level ? LEVEL_COLOR[level] : "#94a3b8",
+            backgroundColor: `${active && level ? LEVEL_COLOR[level] : "#94a3b8"}1a`,
           }}
         >
           {active && level ? LEVEL_LABEL[level] : "En attente"}
