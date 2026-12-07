@@ -7,9 +7,8 @@ import { theme } from '@/lib/theme';
 import Constants from 'expo-constants';
 
 interface WebViewMessage {
-  type: 'score' | 'alert' | 'session-summary';
+  type: 'score' | 'alert' | 'alert-end' | 'session-summary';
   score?: number;
-  alert?: boolean;
   summary?: SessionSummary;
 }
 
@@ -54,12 +53,27 @@ export function WebViewDetector({ onSummary, vibrationEnabled }: Props) {
     try {
       const message: WebViewMessage = JSON.parse(event.nativeEvent.data);
 
-      if (message.type === 'score' && typeof message.score === 'number') {
-        setScore(message.score);
-      } else if (message.type === 'alert' && message.alert && vibrationEnabled) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      } else if (message.type === 'session-summary' && message.summary) {
-        onSummary(message.summary);
+      switch (message.type) {
+        case 'score':
+          if (typeof message.score === 'number') {
+            setScore(message.score);
+          }
+          break;
+        
+        case 'alert':
+          if (vibrationEnabled) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          }
+          break;
+        
+        case 'alert-end':
+          break;
+        
+        case 'session-summary':
+          if (message.summary) {
+            onSummary(message.summary);
+          }
+          break;
       }
     } catch (error) {
       console.error('Failed to parse WebView message:', error);

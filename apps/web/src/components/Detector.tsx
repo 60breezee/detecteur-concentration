@@ -17,6 +17,15 @@ type Phase = "idle" | "loading" | "running" | "error";
 /** Fréquence de mise à jour de l'interface (le calcul tourne à chaque image). */
 const UI_INTERVAL_MS = 100;
 
+/** Fréquence de mise à jour du bridge React Native (score). */
+const RN_SCORE_INTERVAL_MS = 250;
+
+interface ReactNativeWebViewMessage {
+  type: "score" | "alert" | "alert-end" | "session-summary";
+  score?: number;
+  summary?: SessionSummary;
+}
+
 export function Detector() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -25,8 +34,10 @@ export function Detector() {
   const trackerRef = useRef<ConcentrationTracker | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastUiRef = useRef(0);
+  const lastRnScoreRef = useRef(0);
   const lastVideoTimeRef = useRef(-1);
   const overlayRef = useRef(true);
+  const lastAlertRef = useRef(false);
   const fpsRef = useRef({ frames: 0, since: 0, value: 0 });
 
   const [phase, setPhase] = useState<Phase>("idle");
@@ -110,18 +121,24 @@ export function Detector() {
         setState(next);
         setElapsed((now - startRef.current) / 1000);
         setFps(Math.round(f.value));
+      }
+
+      // Bridge React Native: throttle score, edge-trigger alert
+      if (isInReactNativeWebView && typeof (window as any).ReactNativeWebView !== "undefined") {
+        const rnWebView = (window as any).ReactNativeWebView as { postMessage(msg: string): void };
         
-        if (isInReactNativeWebView && (window as any).ReactNativeWebView) {
-          (window as any).ReactNativeWebView.postMessage(JSON.stringify({
-            type: "score",
-            score: next.score,
-          }));
-          if (next.alert.active) {
-            (window as any).ReactNativeWebView.postMessage(JSON.stringify({
-              type: "alert",
-              alert: true,
-            }));
-          }
+        // Score update (4 times per second)
+        if (now - lastRnScoreRef.current >= RN_SCORE_INTERVAL_MS) {
+          lastRnScoreRef.current = now;
+          const msg: ReactNativeWebViewMessage = { type: "score", score: next.score };
+          rnWebView.postMessage(JSON.stringify(msg));
+        }
+
+        // Alert: edge-trigger (only when state changes)
+        if (next.alert.active !== lastAlertRef.current) {
+          lastAlertRef.current = next.alert.active;
+          const msg: ReactNativeWebViewMessage = { type: next.alert.active ? "alert" : "alert-end" };
+          rnWebView.postMessage(JSON.stringify(msg));
         }
       }
     }
@@ -189,11 +206,11 @@ export function Detector() {
     trackerRef.current = null;
     setSummary(s);
     
-    if (isInReactNativeWebView && (window as any).ReactNativeWebView) {
-      (window as any).ReactNativeWebView.postMessage(JSON.stringify({
-        type: "session-summary",
-        summary: s,
-      }));
+    // Bridge React Native: session summary
+    if (isInReactNativeWebView && typeof (window as any).ReactNativeWebView !== "undefined") {
+      const rnWebView = (window as any).ReactNativeWebView as { postMessage(msg: string): void };
+      const msg: ReactNativeWebViewMessage = { type: "session-summary", summary: s };
+      rnWebView.postMessage(JSON.stringify(msg));
     }
     
     setApi({ state: "sending" });

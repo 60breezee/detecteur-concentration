@@ -17,16 +17,39 @@ La détection utilise **react-native-webview** qui charge l'URL de production (`
 
 ### Messages WebView → Native
 
+Le contrat du bridge est typé dans `apps/web/src/components/Detector.tsx` :
+
 ```typescript
-// Score mis à jour (toutes les 100 ms pendant une session)
-{ type: "score", score: number }
-
-// Alerte de distraction
-{ type: "alert", alert: true }
-
-// Résumé de session (à la fin)
-{ type: "session-summary", summary: SessionSummary }
+interface ReactNativeWebViewMessage {
+  type: "score" | "alert" | "alert-end" | "session-summary";
+  score?: number;
+  summary?: SessionSummary;
+}
 ```
+
+**Messages envoyés :**
+
+1. **Score** (toutes les 250 ms, soit ~4 fois par seconde pendant une session active)
+   ```typescript
+   { type: "score", score: number }
+   ```
+   
+2. **Alerte** (edge-trigger : envoyé UNE FOIS quand l'alerte se déclenche)
+   ```typescript
+   { type: "alert" }
+   ```
+   → Déclenche une vibration (si activée dans les réglages)
+   
+3. **Fin d'alerte** (edge-trigger : envoyé UNE FOIS quand l'alerte se termine)
+   ```typescript
+   { type: "alert-end" }
+   ```
+   
+4. **Résumé de session** (envoyé une fois à la fin de la session)
+   ```typescript
+   { type: "session-summary", summary: SessionSummary }
+   ```
+   → Sauvegarde dans AsyncStorage + envoi API optionnel
 
 ### Configuration
 
