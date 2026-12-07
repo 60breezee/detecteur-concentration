@@ -38,6 +38,7 @@ export function Detector() {
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [api, setApi] = useState<ApiStatus>({ state: "sending" });
   const startRef = useRef(0);
+  const isInReactNativeWebView = typeof window !== "undefined" && typeof (window as any).ReactNativeWebView !== "undefined";
 
   useEffect(() => {
     overlayRef.current = overlay;
@@ -109,6 +110,19 @@ export function Detector() {
         setState(next);
         setElapsed((now - startRef.current) / 1000);
         setFps(Math.round(f.value));
+        
+        if (isInReactNativeWebView && (window as any).ReactNativeWebView) {
+          (window as any).ReactNativeWebView.postMessage(JSON.stringify({
+            type: "score",
+            score: next.score,
+          }));
+          if (next.alert.active) {
+            (window as any).ReactNativeWebView.postMessage(JSON.stringify({
+              type: "alert",
+              alert: true,
+            }));
+          }
+        }
       }
     }
     rafRef.current = requestAnimationFrame(loop);
@@ -174,6 +188,14 @@ export function Detector() {
     const s = tracker.summary();
     trackerRef.current = null;
     setSummary(s);
+    
+    if (isInReactNativeWebView && (window as any).ReactNativeWebView) {
+      (window as any).ReactNativeWebView.postMessage(JSON.stringify({
+        type: "session-summary",
+        summary: s,
+      }));
+    }
+    
     setApi({ state: "sending" });
     try {
       const res = await sendSession(s);

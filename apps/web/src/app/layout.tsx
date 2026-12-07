@@ -14,11 +14,21 @@ const serif = Instrument_Serif({
 export const metadata: Metadata = {
   title: "Concentration — mesure en direct",
   description:
-    "Mesurez votre concentration en direct avec la caméra. L’analyse se fait sur votre appareil : aucune image n’est envoyée.",
+    "Mesurez votre concentration en direct avec la caméra. L'analyse se fait sur votre appareil : aucune image n'est envoyée.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Concentration",
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0f0f0e",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

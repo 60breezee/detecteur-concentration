@@ -1,16 +1,99 @@
-# Application mobile (Expo) — à venir (étape 4)
+# Application mobile Concentration
 
-Ce dossier accueillera l'application **React Native + Expo** du détecteur.
+Application React Native + Expo pour iOS et Android.
 
-Prévu :
+## Architecture
 
-- `npx create-expo-app@latest apps/mobile --template default` puis ajout au workspace pnpm.
-- Caméra : `react-native-vision-camera` + détection du visage sur le téléphone
-  (MediaPipe Face Landmarker ou ML Kit via un *frame processor*).
-- Score : réutilisation directe de `@detecteur/score` (même code que le web).
-- Envoi des résumés de session à la même API Python (`/api/sessions`).
-- Comptes et historique via Supabase (même base que le web).
-- Publication sur l'App Store et le Play Store avec **EAS Build / EAS Submit**.
+L'application utilise **expo-router** pour la navigation avec 4 onglets :
 
-Le package n'est volontairement pas encore initialisé pour garder l'installation
-et le déploiement Vercel légers.
+1. **Accueil** : présentation et démarrage rapide
+2. **Session** : détection en temps réel via WebView
+3. **Historique** : sessions enregistrées (AsyncStorage)
+4. **Réglages** : vibration, son, envoi API
+
+## Détection via WebView
+
+La détection utilise **react-native-webview** qui charge l'URL de production (`https://detecteur-concentration.vercel.app`). Le code web détecte `window.ReactNativeWebView` et envoie des événements via `postMessage` :
+
+### Messages WebView → Native
+
+```typescript
+// Score mis à jour (toutes les 100 ms pendant une session)
+{ type: "score", score: number }
+
+// Alerte de distraction
+{ type: "alert", alert: true }
+
+// Résumé de session (à la fin)
+{ type: "session-summary", summary: SessionSummary }
+```
+
+### Configuration
+
+L'URL de production est définie dans `app.json` :
+
+```json
+{
+  "extra": {
+    "webAppUrl": "https://detecteur-concentration.vercel.app"
+  }
+}
+```
+
+Pour tester en local, modifier cette URL temporairement.
+
+## Développement
+
+### Installation
+
+```bash
+pnpm install
+```
+
+### Lancer Expo Go
+
+```bash
+pnpm --filter mobile start
+```
+
+Puis scanner le QR code avec l'application **Expo Go** (disponible sur App Store / Play Store).
+
+Pour accéder depuis un autre réseau :
+
+```bash
+pnpm --filter mobile start --tunnel
+```
+
+### Build pour TestFlight / Play Store
+
+L'application est configurée avec `eas.json` pour **EAS Build**.
+
+```bash
+# iOS (TestFlight)
+eas build --platform ios --profile preview
+
+# Android (Internal testing)
+eas build --platform android --profile preview
+
+# Production
+eas build --platform all --profile production
+```
+
+**Bundle ID** : `com.florentalipoe.focus`
+
+## Permissions
+
+- **iOS** : `NSCameraUsageDescription` dans `app.json` → `ios.infoPlist`
+- **Android** : `android.permission.CAMERA` dans `app.json` → `android.permissions`
+
+Ces permissions sont nécessaires pour que la WebView accède à la caméra.
+
+## Stack technique
+
+- **Expo SDK 58** (React Native 0.88)
+- **expo-router** pour la navigation
+- **react-native-webview** pour la détection
+- **expo-haptics** pour les vibrations
+- **expo-symbols** pour les icônes SF Symbols
+- **@react-native-async-storage/async-storage** pour l'historique
+- **@detecteur/score** (workspace) pour les types TypeScript partagés

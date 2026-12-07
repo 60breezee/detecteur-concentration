@@ -1,4 +1,5 @@
 import { Detector } from "@/components/Detector";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 function LockIcon() {
   return (
@@ -28,6 +29,8 @@ export default function Home() {
         <p>Yeux, clignements, bâillements, tête, regard et présence composent un score de 0 à 100.</p>
         <p>Prototype · étape 1</p>
       </footer>
+
+      <InstallPrompt />
     </div>
   );
 }
