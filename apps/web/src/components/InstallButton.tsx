@@ -8,36 +8,99 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+function isAppInstalled(): boolean {
+  if (typeof window === "undefined") return false;
+
+  const nav = window.navigator as any;
+  
+  if (nav.standalone === true) return true;
+  
+  const displayModes = [
+    "(display-mode: standalone)",
+    "(display-mode: fullscreen)",
+    "(display-mode: minimal-ui)",
+    "(display-mode: window-controls-overlay)",
+  ];
+  
+  for (const mode of displayModes) {
+    if (window.matchMedia(mode).matches) {
+      return true;
+    }
+  }
+  
+  if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("source") === "pwa") {
+      localStorage.setItem("pwa-installed", "1");
+      return true;
+    }
+    if (localStorage.getItem("pwa-installed") === "1") {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
 export function InstallButton() {
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState<boolean | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [quietMode, setQuietMode] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    // Check if already in standalone mode
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as any).standalone === true;
-
-    if (!isStandalone) {
-      setShow(true);
+    if (isAppInstalled()) {
+      setShow(false);
+      return;
     }
 
-    // Listen for beforeinstallprompt (Chrome, Edge, Android)
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const isBrowser = !isAppInstalled();
+    
+    if (isIOS && isBrowser) {
+      const hasSeenInstructions = localStorage.getItem("pwa-instructions-seen") === "1";
+      setQuietMode(hasSeenInstructions);
+    }
+
+    setShow(true);
+
+    const handleDisplayModeChange = () => {
+      if (isAppInstalled()) {
+        setShow(false);
+      }
+    };
+
+    const displayModes = [
+      "(display-mode: standalone)",
+      "(display-mode: fullscreen)",
+      "(display-mode: minimal-ui)",
+      "(display-mode: window-controls-overlay)",
+    ];
+
+    const mediaQueries = displayModes.map((mode) => window.matchMedia(mode));
+    mediaQueries.forEach((mq) => mq.addEventListener("change", handleDisplayModeChange));
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
+    const handleAppInstalled = () => {
+      localStorage.setItem("pwa-installed", "1");
+      setShow(false);
+    };
+
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
+      mediaQueries.forEach((mq) => mq.removeEventListener("change", handleDisplayModeChange));
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
 
   const handleClick = async () => {
-    // If we have a deferred prompt (Chrome/Edge/Android), use it
     if (deferredPrompt) {
       await deferredPrompt.prompt();
       const choiceResult = await deferredPrompt.userChoice;
@@ -46,7 +109,11 @@ export function InstallButton() {
       }
       setDeferredPrompt(null);
     } else {
-      // Otherwise, show instructions sheet
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      if (isIOS) {
+        localStorage.setItem("pwa-instructions-seen", "1");
+        setQuietMode(true);
+      }
       setSheetOpen(true);
     }
   };
@@ -66,7 +133,7 @@ export function InstallButton() {
     return () => document.removeEventListener("keydown", handleEscape);
   }, [sheetOpen]);
 
-  if (!show) return null;
+  if (show === null || !show) return null;
 
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
   const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -78,20 +145,24 @@ export function InstallButton() {
     <>
       <button
         onClick={handleClick}
-        className="fixed right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-40 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/90 backdrop-blur-sm transition-colors duration-200 hover:border-accent hover:bg-surface"
+        className={`fixed right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-40 flex items-center justify-center rounded-full border backdrop-blur-sm transition-all duration-200 ${
+          quietMode
+            ? "h-8 w-8 border-line/50 bg-surface/70 hover:border-line hover:bg-surface/90"
+            : "h-10 w-10 border-line bg-surface/90 hover:border-accent hover:bg-surface"
+        }`}
         aria-label="Installer l'app"
         style={{ touchAction: "manipulation" }}
       >
         <svg
-          width="20"
-          height="20"
+          width={quietMode ? "16" : "20"}
+          height={quietMode ? "16" : "20"}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="text-fg"
+          className={quietMode ? "text-muted" : "text-fg"}
           aria-hidden="true"
         >
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
