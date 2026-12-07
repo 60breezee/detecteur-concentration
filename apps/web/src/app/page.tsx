@@ -1,5 +1,6 @@
 import { Detector } from "@/components/Detector";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { InstallButton } from "@/components/InstallButton";
 
 function LockIcon() {
   return (
@@ -31,6 +32,7 @@ export default function Home() {
       </footer>
 
       <InstallPrompt />
+      <InstallButton />
     </div>
   );
 }
