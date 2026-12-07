@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Concentration",
+    "slug": "concentration",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "concentration",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f0f0e"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.florentalipoe.focus",
+      "infoPlist": {
+        "NSCameraUsageDescription": "La caméra est utilisée pour analyser votre concentration en temps réel. Aucune image n'est envoyée."
+      }
+    },
+    "android": {
+      "package": "com.florentalipoe.focus",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0f0f0e"
+      },
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "webAppUrl": "https://detecteur-concentration.vercel.app",
+      "eas": {
+        "projectId": "placeholder-for-eas-build"
+      }
+    }
+  }
+}

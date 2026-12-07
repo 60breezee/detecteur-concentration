@@ -12,6 +12,8 @@
     "dev:api": "cd api && uvicorn main:app --reload --port 8000"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "playwright": "^1.65.2",
     "turbo": "^2.11.13"
   },
   "engines": {
