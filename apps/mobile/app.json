@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Détecteur Concentration",
+    "slug": "detecteur-concentration",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "detecteur",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.florentalipoe.focus",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Cette app a besoin d'accéder à la caméra pour mesurer votre concentration.",
+        "NSMicrophoneUsageDescription": "Cette app n'utilise pas le microphone, seulement la caméra."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "package": "com.florentalipoe.focus",
+      "permissions": ["CAMERA"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
